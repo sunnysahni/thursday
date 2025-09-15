@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thursday - Spooky Task Destroyer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Creepster', 'Georgia', cursive;
+            background: linear-gradient(135deg, #ff4500 0%, #8b0000 50%, #2f1b14 100%);
+            min-height: 100vh;
+            overflow: hidden;
+            position: relative;
+            color: #fff;
+        }
+
+        /* Spider web borders */
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: 
+                radial-gradient(circle at 20px 20px, rgba(255,255,255,0.1) 1px, transparent 1px),
+                radial-gradient(circle at 80px 80px, rgba(255,255,255,0.05) 1px, transparent 1px);
+            background-size: 100px 100px, 150px 150px;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Web corner decorations */
+        .web-corner {
+            position: absolute;
+            width: 150px;
+            height: 150px;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M0,0 L100,0 L0,100 Z" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="1"/><path d="M20,0 L0,20" stroke="rgba(255,255,255,0.1)" stroke-width="1"/><path d="M40,0 L0,40" stroke="rgba(255,255,255,0.1)" stroke-width="1"/><path d="M60,0 L0,60" stroke="rgba(255,255,255,0.1)" stroke-width="1"/><path d="M80,0 L0,80" stroke="rgba(255,255,255,0.1)" stroke-width="1"/></svg>') no-repeat;
+            z-index: 2;
+        }
+
+        .web-corner.top-left { top: 0; left: 0; }
+        .web-corner.top-right { top: 0; right: 0; transform: scaleX(-1); }
+        .web-corner.bottom-left { bottom: 0; left: 0; transform: scaleY(-1); }
+        .web-corner.bottom-right { bottom: 0; right: 0; transform: scale(-1); }
+
+        /* Game States */
+        .game-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .start-screen {
+            text-align: center;
+            background: rgba(0,0,0,0.8);
+            padding: 40px;
+            border-radius: 20px;
+            border: 3px solid #ff4500;
+            box-shadow: 0 0 30px rgba(255,69,0,0.5);
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .game-title {
+            font-size: 72px;
+            color: #ff4500;
+            text-shadow: 3px 3px 0px #000, 0 0 20px #ff4500;
+            margin-bottom: 20px;
+            letter-spacing: 8px;
+        }
+
+        .game-subtitle {
+            font-size: 24px;
+            color: #ffa500;
+            margin-bottom: 30px;
+            font-style: italic;
+        }
+
+        .game-instructions {
+            font-size: 18px;
+            color: #fff;
+            margin: 0 auto 30px auto;
+            max-width: 600px;
+            line-height: 1.6;
+            text-align: center;
+        }
+
+        .play-button {
+            font-size: 28px;
+            padding: 15px 40px;
+            background: linear-gradient(45deg, #ff4500, #ff6500);
+            color: #fff;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            font-family: 'Creepster', cursive;
+            text-shadow: 2px 2px 0px #000;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+        }
+
+        .play-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(255,69,0,0.4);
+        }
+
+        /* Game UI */
+        .game-ui {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            background: rgba(0,0,0,0.7);
+            padding: 20px;
+            border-radius: 15px;
+            border: 2px solid #ff4500;
+        }
+
+        .score-display {
+            font-size: 24px;
+            color: #ffa500;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .lives-display {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .tombstone {
+            width: 30px;
+            height: 40px;
+            background: #666;
+            border-radius: 15px 15px 0 0;
+            position: relative;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.5);
+        }
+
+        .tombstone::before {
+            content: '✝';
+            position: absolute;
+            top: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #fff;
+            font-size: 16px;
+        }
+
+        /* Fireball Launcher */
+        .launcher-container {
+            position: fixed;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 50;
+        }
+
+        .launcher {
+            width: 80px;
+            height: 60px;
+            background: linear-gradient(45deg, #8b4513, #a0522d);
+            border-radius: 10px;
+            position: relative;
+            cursor: pointer;
+            border: 3px solid #654321;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        .launcher::before {
+            content: '';
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 20px;
+            height: 40px;
+            background: linear-gradient(45deg, #696969, #808080);
+            border-radius: 10px 10px 0 0;
+            border: 2px solid #555;
+        }
+
+        .trajectory-line {
+            position: absolute;
+            width: 4px;
+            background: transparent;
+            border: 2px dashed rgba(255,69,0,0.9);
+            transform-origin: bottom center;
+            pointer-events: none;
+            border-radius: 2px;
+            box-shadow: 0 0 15px rgba(255,69,0,0.6);
+            animation: trajectoryPulse 0.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes trajectoryPulse {
+            0% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+
+        .trajectory-dots {
+            position: absolute;
+            pointer-events: none;
+            z-index: 45;
+        }
+
+        .trajectory-dot {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: radial-gradient(circle, #ff4500, #ff6500);
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(255,69,0,0.8);
+            animation: dotPulse 0.3s ease-in-out infinite alternate;
+        }
+
+        @keyframes dotPulse {
+            0% { transform: scale(0.8); opacity: 0.6; }
+            100% { transform: scale(1.2); opacity: 1; }
+        }
+
+        /* Falling Tasks */
+        .falling-task {
+            position: absolute;
+            background: linear-gradient(45deg, #2c2c2c, #4a4a4a);
+            color: #fff;
+            padding: 15px 20px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            cursor: pointer;
+            user-select: none;
+            font-size: 14px;
+            max-width: 200px;
+            word-wrap: break-word;
+            border: 2px solid #666;
+            z-index: 20;
+            font-family: 'Georgia', serif;
+        }
+
+        /* Fireball */
+        .fireball {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle, #ff4500, #ff6500, #ff8500);
+            border-radius: 50%;
+            box-shadow: 0 0 20px #ff4500, 0 0 40px #ff4500;
+            z-index: 30;
+        }
+
+        .fireball::before {
+            content: '';
+            position: absolute;
+            top: -5px;
+            left: -5px;
+            right: -5px;
+            bottom: -5px;
+            background: radial-gradient(circle, transparent 40%, rgba(255,69,0,0.3) 70%);
+            border-radius: 50%;
+            animation: flicker 0.1s infinite alternate;
+        }
+
+        @keyframes flicker {
+            0% { opacity: 0.8; transform: scale(1); }
+            100% { opacity: 1; transform: scale(1.1); }
+        }
+
+        /* Explosion Effect */
+        .explosion {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background: radial-gradient(circle, #fff, #ffa500, #ff4500, transparent);
+            border-radius: 50%;
+            animation: explode 0.5s ease-out forwards;
+            z-index: 40;
+        }
+
+        @keyframes explode {
+            0% {
+                transform: scale(0);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.2);
+                opacity: 0.8;
+            }
+            100% {
+                transform: scale(2);
+                opacity: 0;
+            }
+        }
+
+        /* Smoke particles */
+        .smoke-particle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #666;
+            border-radius: 50%;
+            animation: smoke 1s ease-out forwards;
+            z-index: 35;
+        }
+
+        @keyframes smoke {
+            0% {
+                transform: scale(0) translateY(0);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(3) translateY(-50px);
+                opacity: 0;
+            }
+        }
+
+        /* Game Over Screen */
+        .game-over-screen {
+            text-align: center;
+            background: rgba(0,0,0,0.9);
+            padding: 50px;
+            border-radius: 20px;
+            border: 3px solid #8b0000;
+            box-shadow: 0 0 30px rgba(139,0,0,0.5);
+        }
+
+        .game-over-title {
+            font-size: 48px;
+            color: #8b0000;
+            text-shadow: 3px 3px 0px #000;
+            margin-bottom: 20px;
+        }
+
+        .win-title {
+            color: #ffa500;
+            text-shadow: 3px 3px 0px #000, 0 0 20px #ffa500;
+        }
+
+        .restart-button {
+            font-size: 24px;
+            padding: 12px 30px;
+            background: linear-gradient(45deg, #8b0000, #a00000);
+            color: #fff;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            font-family: 'Creepster', cursive;
+            text-shadow: 2px 2px 0px #000;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+            margin-top: 20px;
+        }
+
+        .restart-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(139,0,0,0.4);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        /* Screen shake animation */
+        @keyframes screenShake {
+            0%, 100% { transform: translate(0, 0); }
+            10% { transform: translate(-2px, -1px); }
+            20% { transform: translate(2px, 1px); }
+            30% { transform: translate(-1px, 2px); }
+            40% { transform: translate(1px, -2px); }
+            50% { transform: translate(-2px, 1px); }
+            60% { transform: translate(2px, -1px); }
+            70% { transform: translate(-1px, -2px); }
+            80% { transform: translate(1px, 2px); }
+            90% { transform: translate(-2px, -1px); }
+        }
+
+        .screen-shake {
+            animation: screenShake 0.5s ease-in-out;
+        }
+
+        /* Floating ghosts */
+        .floating-ghost {
+            position: absolute;
+            width: 40px;
+            height: 50px;
+            background: radial-gradient(ellipse at center, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0.4) 70%, transparent 100%);
+            border-radius: 50% 50% 0 0;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .floating-ghost::before {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 0;
+            width: 100%;
+            height: 15px;
+            background: linear-gradient(90deg, 
+                transparent 0%, 
+                rgba(255,255,255,0.6) 20%, 
+                transparent 40%,
+                rgba(255,255,255,0.6) 60%,
+                transparent 80%,
+                rgba(255,255,255,0.6) 100%);
+            border-radius: 0 0 50% 50%;
+        }
+
+        .floating-ghost::after {
+            content: '👻';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            opacity: 0.7;
+        }
+
+        @keyframes ghostFloat {
+            0%, 100% { 
+                transform: translateY(0px) translateX(0px);
+                opacity: 0.3;
+            }
+            25% { 
+                transform: translateY(-20px) translateX(10px);
+                opacity: 0.7;
+            }
+            50% { 
+                transform: translateY(-10px) translateX(-5px);
+                opacity: 0.5;
+            }
+            75% { 
+                transform: translateY(-30px) translateX(15px);
+                opacity: 0.8;
+            }
+        }
+
+        .ghost-1 {
+            animation: ghostFloat 8s ease-in-out infinite;
+            animation-delay: 0s;
+        }
+
+        .ghost-2 {
+            animation: ghostFloat 10s ease-in-out infinite;
+            animation-delay: 2s;
+        }
+
+        .ghost-3 {
+            animation: ghostFloat 12s ease-in-out infinite;
+            animation-delay: 4s;
+        }
+
+        .ghost-4 {
+            animation: ghostFloat 9s ease-in-out infinite;
+            animation-delay: 6s;
+        }
+    </style>
+</head>
+<body>
+    <!-- Spider web corners -->
+    <div class="web-corner top-left"></div>
+    <div class="web-corner top-right"></div>
+    <div class="web-corner bottom-left"></div>
+    <div class="web-corner bottom-right"></div>
+
+    <!-- Floating ghosts -->
+    <div class="floating-ghost ghost-1" style="top: 20%; left: 10%;"></div>
+    <div class="floating-ghost ghost-2" style="top: 60%; right: 15%;"></div>
+    <div class="floating-ghost ghost-3" style="top: 30%; left: 80%;"></div>
+    <div class="floating-ghost ghost-4" style="top: 70%; left: 20%;"></div>
+
+    <!-- Start Screen -->
+    <div id="startScreen" class="game-screen">
+        <div class="start-screen">
+            <h1 class="game-title">THURSDAY</h1>
+            <p class="game-subtitle">Complete the looming tasks before you catapult yourself into the weekend!</p>
+            <p class="game-instructions">
+                Aim and release fireballs to destroy each looming task. Be careful not to let any of them ruin your weekend plans!
+            </p>
+            
+            <div class="stress-input-container" style="margin: 30px auto; text-align: center; max-width: 600px;">
+                <p style="font-size: 18px; margin-bottom: 15px; color: #ffa500;">What's stressing you out this week?</p>
+                <input type="text" id="stressInput" placeholder="e.g., work deadlines, family issues, school projects..." 
+                       style="width: 100%; max-width: 500px; padding: 12px; border: 2px solid #ff4500; border-radius: 8px; 
+                              font-size: 16px; background: rgba(255,255,255,0.9); color: #2c2c2c; margin: 0 auto 15px auto; display: block;">
+                <div style="display: flex; justify-content: center; gap: 15px; flex-wrap: wrap;">
+                    <button class="play-button" onclick="generatePersonalizedTasks()" id="generateBtn">GENERATE MY TASKS</button>
+                    <button class="play-button" onclick="startGame()" id="playBtn" style="display: none;">PLAY GAME</button>
+                </div>
+                <p id="loadingText" style="display: none; color: #ffa500; margin-top: 15px; font-style: italic;">
+                    🎃 Conjuring your personalized spooky tasks...
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="gameScreen" class="game-screen hidden">
+        <!-- Game UI -->
+        <div class="game-ui">
+            <div class="score-display">
+                Tasks Destroyed: <span id="score">0</span>/10
+            </div>
+            <div class="lives-display" id="livesDisplay">
+                <!-- Tombstones will be added here -->
+            </div>
+        </div>
+
+        <!-- Fireball Launcher -->
+        <div class="launcher-container">
+            <div class="launcher" id="launcher"></div>
+        </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameOverScreen" class="game-screen hidden">
+        <div class="game-over-screen">
+            <h1 id="gameOverTitle" class="game-over-title">Uh oh.. beware the Sunday Scaries!</h1>
+            <button class="restart-button" onclick="restartGame()">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        // Game state
+        let gameState = 'start'; // 'start', 'playing', 'gameOver'
+        let score = 0;
+        let lives = 0; // Number of tombstones (0-3)
+        let fallingTasks = [];
+        let fireballs = [];
+        let isAiming = false;
+        let aimStartX, aimStartY;
+        let trajectoryLine = null;
+
+        // Game settings
+        const TASKS_TO_WIN = 10;
+        const MAX_LIVES = 5;
+        const TASK_FALL_SPEED = 1;
+        const FIREBALL_SPEED = 8;
+        const TASK_SPAWN_INTERVAL = 2000; // milliseconds
+
+        // Task spawn timer
+        let taskSpawnTimer;
+        let gameAnimationFrame;
+
+        // Spooky task texts (default fallback)
+        let spookyTasks = [
+            "Finish that haunting report",
+            "Call the ghostly client back",
+            "Complete the cursed presentation",
+            "Send those eerie emails",
+            "Review the spooky documents",
+            "Schedule the phantom meeting",
+            "Update the haunted spreadsheet",
+            "Prepare for the witch's deadline",
+            "Organize the graveyard files",
+            "Submit the ghoulish proposal",
+            "Fix the possessed computer",
+            "Clean the cobweb-covered desk",
+            "Answer the banshee's voicemail",
+            "File the zombie paperwork",
+            "Attend the vampire conference"
+        ];
+
+        // User's personalized tasks
+        let personalizedTasks = [];
+        let userStress = "";
+
+        function startGame() {
+            gameState = 'playing';
+            score = 0;
+            lives = 0;
+            fallingTasks = [];
+            fireballs = [];
+            
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            
+            updateUI();
+            startTaskSpawning();
+            gameLoop();
+            setupLauncher();
+        }
+
+        function setupLauncher() {
+            const launcher = document.getElementById('launcher');
+            
+            // Remove any existing event listeners
+            launcher.removeEventListener('mousedown', startAiming);
+            document.removeEventListener('mousemove', updateAiming);
+            document.removeEventListener('mouseup', fireball);
+            
+            // Add event listeners
+            launcher.addEventListener('mousedown', startAiming);
+            document.addEventListener('mousemove', updateAiming);
+            document.addEventListener('mouseup', fireball);
+            
+            // Add visual feedback for launcher
+            launcher.addEventListener('mouseenter', () => {
+                if (gameState === 'playing') {
+                    launcher.style.transform = 'scale(1.1)';
+                    launcher.style.boxShadow = '0 8px 25px rgba(255,69,0,0.4)';
+                }
+            });
+            
+            launcher.addEventListener('mouseleave', () => {
+                if (gameState === 'playing' && !isAiming) {
+                    launcher.style.transform = 'scale(1)';
+                    launcher.style.boxShadow = '0 5px 15px rgba(0,0,0,0.3)';
+                }
+            });
+        }
+
+        function startAiming(e) {
+            if (gameState !== 'playing') return;
+            
+            isAiming = true;
+            const rect = document.getElementById('launcher').getBoundingClientRect();
+            aimStartX = rect.left + rect.width / 2;
+            aimStartY = rect.top;
+            
+            e.preventDefault();
+        }
+
+        function updateAiming(e) {
+            if (!isAiming || gameState !== 'playing') return;
+            
+            // Calculate pull-back direction (opposite of where we want to shoot)
+            const pullBackX = e.clientX - aimStartX;
+            const pullBackY = e.clientY - aimStartY;
+            const distance = Math.sqrt(pullBackX * pullBackX + pullBackY * pullBackY);
+            
+            // Limit aiming - only allow pulling down/back, minimum distance
+            if (pullBackY < 30 || distance < 30) {
+                // Remove trajectory if aiming in invalid direction
+                if (trajectoryLine) {
+                    document.body.removeChild(trajectoryLine);
+                    trajectoryLine = null;
+                }
+                clearTrajectoryDots();
+                return;
+            }
+            
+            // Invert the direction - pull back means shoot forward
+            const shootDirectionX = -pullBackX;
+            const shootDirectionY = -pullBackY;
+            
+            // Calculate trajectory with physics (shooting in opposite direction of pull)
+            showTrajectoryPreview(aimStartX, aimStartY, shootDirectionX, shootDirectionY);
+        }
+
+        function showTrajectoryPreview(startX, startY, deltaX, deltaY) {
+            // Clear existing trajectory
+            if (trajectoryLine) {
+                document.body.removeChild(trajectoryLine);
+                trajectoryLine = null;
+            }
+            clearTrajectoryDots();
+            
+            // Calculate initial velocity
+            const speed = FIREBALL_SPEED;
+            const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+            const velocityX = (deltaX / distance) * speed;
+            const velocityY = (deltaY / distance) * speed;
+            
+            // Create trajectory dots showing the arc
+            const trajectoryContainer = document.createElement('div');
+            trajectoryContainer.className = 'trajectory-dots';
+            document.body.appendChild(trajectoryContainer);
+            trajectoryLine = trajectoryContainer; // Store reference for cleanup
+            
+            // Calculate and show trajectory points
+            const numDots = 15;
+            const timeStep = 0.1;
+            
+            for (let i = 1; i <= numDots; i++) {
+                const t = i * timeStep;
+                const x = startX + velocityX * t;
+                const y = startY + velocityY * t + 0.5 * 0.2 * t * t; // gravity = 0.2
+                
+                // Stop if trajectory goes off screen or too far
+                if (x < 0 || x > window.innerWidth || y > window.innerHeight || y < -100) {
+                    break;
+                }
+                
+                const dot = document.createElement('div');
+                dot.className = 'trajectory-dot';
+                dot.style.left = (x - 4) + 'px';
+                dot.style.top = (y - 4) + 'px';
+                dot.style.animationDelay = (i * 0.05) + 's';
+                trajectoryContainer.appendChild(dot);
+            }
+        }
+
+        function clearTrajectoryDots() {
+            const existingDots = document.querySelectorAll('.trajectory-dots');
+            existingDots.forEach(container => {
+                if (container.parentNode) {
+                    document.body.removeChild(container);
+                }
+            });
+        }
+
+        function fireball(e) {
+            if (!isAiming || gameState !== 'playing') return;
+            
+            isAiming = false;
+            
+            // Calculate pull-back direction
+            const pullBackX = e.clientX - aimStartX;
+            const pullBackY = e.clientY - aimStartY;
+            const distance = Math.sqrt(pullBackX * pullBackX + pullBackY * pullBackY);
+            
+            // Only fire if pulling back (down) with minimum distance
+            if (pullBackY >= 30 && distance >= 30) {
+                // Shoot in opposite direction of pull
+                const shootDirectionX = -pullBackX;
+                const shootDirectionY = -pullBackY;
+                
+                createFireball(aimStartX, aimStartY, shootDirectionX, shootDirectionY);
+                
+                // Add launcher recoil animation
+                const launcher = document.getElementById('launcher');
+                launcher.style.transform = 'scale(0.9) translateY(5px)';
+                setTimeout(() => {
+                    launcher.style.transform = 'scale(1)';
+                }, 150);
+            }
+            
+            // Clean up trajectory
+            if (trajectoryLine) {
+                document.body.removeChild(trajectoryLine);
+                trajectoryLine = null;
+            }
+            clearTrajectoryDots();
+            
+            // Reset launcher visual state
+            const launcher = document.getElementById('launcher');
+            launcher.style.boxShadow = '0 5px 15px rgba(0,0,0,0.3)';
+        }
+
+        function createFireball(startX, startY, deltaX, deltaY) {
+            const fireball = document.createElement('div');
+            fireball.className = 'fireball';
+            fireball.style.left = startX + 'px';
+            fireball.style.top = startY + 'px';
+            document.body.appendChild(fireball);
+            
+            const speed = FIREBALL_SPEED;
+            const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+            const velocityX = (deltaX / distance) * speed;
+            const velocityY = (deltaY / distance) * speed;
+            
+            fireballs.push({
+                element: fireball,
+                x: startX,
+                y: startY,
+                vx: velocityX,
+                vy: velocityY
+            });
+        }
+
+        function startTaskSpawning() {
+            taskSpawnTimer = setInterval(() => {
+                if (gameState === 'playing') {
+                    createFallingTask();
+                }
+            }, TASK_SPAWN_INTERVAL);
+        }
+
+        function createFallingTask() {
+            const task = document.createElement('div');
+            task.className = 'falling-task';
+            
+            // Use personalized tasks if available, otherwise use default spooky tasks
+            const tasksToUse = personalizedTasks.length > 0 ? personalizedTasks : spookyTasks;
+            task.textContent = tasksToUse[Math.floor(Math.random() * tasksToUse.length)];
+            
+            const x = Math.random() * (window.innerWidth - 200);
+            task.style.left = x + 'px';
+            task.style.top = '-100px';
+            
+            document.body.appendChild(task);
+            
+            fallingTasks.push({
+                element: task,
+                x: x,
+                y: -100
+            });
+        }
+
+        async function generatePersonalizedTasks() {
+            const stressInput = document.getElementById('stressInput');
+            const generateBtn = document.getElementById('generateBtn');
+            const playBtn = document.getElementById('playBtn');
+            const loadingText = document.getElementById('loadingText');
+            
+            userStress = stressInput.value.trim();
+            
+            if (!userStress) {
+                alert('Please tell us what\'s stressing you out this week!');
+                return;
+            }
+            
+            // Show loading state
+            generateBtn.style.display = 'none';
+            loadingText.style.display = 'block';
+            
+            try {
+                // Call our secure Netlify function
+                const response = await fetch('/.netlify/functions/generate-tasks', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ userStress: userStress })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    personalizedTasks = data.tasks;
+                    loadingText.innerHTML = '✅ Your personalized spooky tasks are ready!';
+                    playBtn.style.display = 'inline-block';
+                } else {
+                    throw new Error('Failed to generate tasks');
+                }
+            } catch (error) {
+                console.error('Error generating personalized tasks:', error);
+                loadingText.innerHTML = '⚠️ Using themed spooky tasks instead.';
+                playBtn.style.display = 'inline-block';
+                
+                // Use themed tasks based on user's stress as fallback
+                personalizedTasks = [
+                    `Finish the haunting ${userStress} tasks`,
+                    `Call about the ghostly ${userStress} issues`,
+                    `Complete the cursed ${userStress} project`,
+                    `Review the eerie ${userStress} documents`,
+                    `Schedule the phantom ${userStress} meeting`,
+                    `Update the spooky ${userStress} reports`,
+                    `Organize the haunted ${userStress} files`,
+                    `Submit the ghoulish ${userStress} proposal`,
+                    `Fix the possessed ${userStress} problems`,
+                    `Handle the bewitched ${userStress} deadline`
+                ];
+            }
+        }
+
+        function updateFallingTasks() {
+            fallingTasks.forEach((task, index) => {
+                task.y += TASK_FALL_SPEED;
+                task.element.style.top = task.y + 'px';
+                
+                // Check if task reached bottom
+                if (task.y > window.innerHeight) {
+                    document.body.removeChild(task.element);
+                    fallingTasks.splice(index, 1);
+                    addTombstone();
+                }
+            });
+        }
+
+        function updateFireballs() {
+            fireballs.forEach((fireball, index) => {
+                fireball.x += fireball.vx;
+                fireball.y += fireball.vy;
+                fireball.vy += 0.2; // gravity
+                
+                fireball.element.style.left = fireball.x + 'px';
+                fireball.element.style.top = fireball.y + 'px';
+                
+                // Remove fireballs that go off screen
+                if (fireball.x < -50 || fireball.x > window.innerWidth + 50 || fireball.y > window.innerHeight + 50) {
+                    document.body.removeChild(fireball.element);
+                    fireballs.splice(index, 1);
+                    return;
+                }
+                
+                // Check collision with tasks
+                fallingTasks.forEach((task, taskIndex) => {
+                    const fireballRect = {
+                        x: fireball.x,
+                        y: fireball.y,
+                        width: 20,
+                        height: 20
+                    };
+                    
+                    const taskRect = {
+                        x: task.x,
+                        y: task.y,
+                        width: 200,
+                        height: 60
+                    };
+                    
+                    if (checkCollision(fireballRect, taskRect)) {
+                        // Create explosion
+                        createExplosion(fireball.x, fireball.y);
+                        
+                        // Remove fireball and task
+                        document.body.removeChild(fireball.element);
+                        document.body.removeChild(task.element);
+                        fireballs.splice(index, 1);
+                        fallingTasks.splice(taskIndex, 1);
+                        
+                        // Update score
+                        score++;
+                        updateUI();
+                        
+                        // Check win condition
+                        if (score >= TASKS_TO_WIN) {
+                            endGame(true);
+                        }
+                    }
+                });
+            });
+        }
+
+        function checkCollision(rect1, rect2) {
+            return rect1.x < rect2.x + rect2.width &&
+                   rect1.x + rect1.width > rect2.x &&
+                   rect1.y < rect2.y + rect2.height &&
+                   rect1.y + rect1.height > rect2.y;
+        }
+
+        function createExplosion(x, y) {
+            const explosion = document.createElement('div');
+            explosion.className = 'explosion';
+            explosion.style.left = (x - 30) + 'px';
+            explosion.style.top = (y - 30) + 'px';
+            document.body.appendChild(explosion);
+            
+            // Create smoke particles
+            for (let i = 0; i < 8; i++) {
+                setTimeout(() => {
+                    const smoke = document.createElement('div');
+                    smoke.className = 'smoke-particle';
+                    smoke.style.left = (x + (Math.random() - 0.5) * 40) + 'px';
+                    smoke.style.top = (y + (Math.random() - 0.5) * 40) + 'px';
+                    document.body.appendChild(smoke);
+                    
+                    setTimeout(() => {
+                        if (smoke.parentNode) {
+                            document.body.removeChild(smoke);
+                        }
+                    }, 1000);
+                }, i * 50);
+            }
+            
+            setTimeout(() => {
+                if (explosion.parentNode) {
+                    document.body.removeChild(explosion);
+                }
+            }, 500);
+        }
+
+        function addTombstone() {
+            lives++;
+            updateUI();
+            
+            // Add screen shake effect
+            document.body.classList.add('screen-shake');
+            setTimeout(() => {
+                document.body.classList.remove('screen-shake');
+            }, 500);
+            
+            if (lives >= MAX_LIVES) {
+                endGame(false);
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('score').textContent = score;
+            
+            const livesDisplay = document.getElementById('livesDisplay');
+            livesDisplay.innerHTML = '';
+            
+            for (let i = 0; i < lives; i++) {
+                const tombstone = document.createElement('div');
+                tombstone.className = 'tombstone';
+                livesDisplay.appendChild(tombstone);
+            }
+        }
+
+        function endGame(won) {
+            gameState = 'gameOver';
+            clearInterval(taskSpawnTimer);
+            cancelAnimationFrame(gameAnimationFrame);
+            
+            // Clean up game elements
+            fallingTasks.forEach(task => {
+                if (task.element.parentNode) {
+                    document.body.removeChild(task.element);
+                }
+            });
+            
+            fireballs.forEach(fireball => {
+                if (fireball.element.parentNode) {
+                    document.body.removeChild(fireball.element);
+                }
+            });
+            
+            if (trajectoryLine && trajectoryLine.parentNode) {
+                document.body.removeChild(trajectoryLine);
+                trajectoryLine = null;
+            }
+            
+            clearTrajectoryDots();
+            isAiming = false;
+            
+            fallingTasks = [];
+            fireballs = [];
+            
+            // Show game over screen
+            document.getElementById('gameScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+            
+            const gameOverTitle = document.getElementById('gameOverTitle');
+            if (won) {
+                gameOverTitle.textContent = 'Weekend Ready! 🎉';
+                gameOverTitle.className = 'game-over-title win-title';
+            } else {
+                gameOverTitle.textContent = 'Uh oh.. beware the Sunday Scaries!';
+                gameOverTitle.className = 'game-over-title';
+            }
+        }
+
+        function restartGame() {
+            startGame();
+        }
+
+        function gameLoop() {
+            if (gameState === 'playing') {
+                updateFallingTasks();
+                updateFireballs();
+                gameAnimationFrame = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        // Initialize the game
+        updateUI();
+    </script>
+</body>
+</html>
